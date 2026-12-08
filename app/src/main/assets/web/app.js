@@ -138,6 +138,8 @@ const b64dec = s => { try { return decodeURIComponent(escape(atob(s))); } catch 
 const H = ms => Math.floor(ms / 3.6e6);
 
 // ---------- small UI parts ----------
+const LOVE = 'https://selar.com/showlove/hebronmimam';
+const outIcon = '<svg aria-hidden="true" class="chev" viewBox="0 0 16 16"><path d="M5 11l6-6M6 5h5v5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 const chev = '<svg aria-hidden="true" class="chev" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 const lnk = (k, t, s, v = '') => `<button class="li" data-ps="${k}"><div class="t"><b>${t}</b><span>${s}</span></div>${v ? `<span class="v">${v}</span>` : ''}${chev}</button>`;
 const goRow = (tab, t, s, v = '') => `<button class="li" data-go="${tab}"><div class="t"><b>${t}</b><span>${s}</span></div>${v ? `<span class="v">${v}</span>` : ''}${chev}</button>`;
@@ -1011,6 +1013,7 @@ function setIndex() {
       ${lnk('bg', 'Checking in the background', `Every ${P.checkMinutes || 5} min, light on battery`)}
       ${lnk('rec', 'Usage record', P.recordUsage === false ? 'Paused' : 'Kept until you clear it')}
       ${lnk('app', 'App updates', updReady() ? `Version ${esc(updReady().version)} is ready` : `Version ${esc(S.app)}, from GitHub`)}
+      <a class="li" href="${LOVE}" target="_blank" rel="noopener"><div class="t"><b>Show love</b><span>Send a gift on Selar to keep the app free</span></div>${outIcon}</a>
     </div>
     ${m ? `<div class="mp-actions"><button class="btn danger" data-act="shutdown"${si ? '' : ' disabled'}>Shut down the MiFi</button></div>` : ''}
     <button class="raw" data-act="raw"${live ? '' : ' disabled'}>Open the ${w}’s original page</button>`;

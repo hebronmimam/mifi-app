@@ -184,6 +184,10 @@ Bug reports, device reports and pull requests are welcome. Read [CONTRIBUTING.md
 
 Found a problem, or want the app to do something new? Message me on [WhatsApp](https://wa.me/2348149322169) or [Facebook](https://www.facebook.com/hebronmimam), or [open an issue](https://github.com/hebronmimam/mifi-app/issues/new/choose).
 
+## Show love
+
+The app is free and stays free. If it saves you a walk to the MiFi, you can [send a gift on Selar](https://selar.com/showlove/hebronmimam). It's also in the app, under Settings → This app.
+
 ## Who made this
 
 I'm [Hebronmimam](https://hebronmimam.com), a WordPress systems designer and developer in Calabar, Nigeria. Most days I build Bricks and WordPress sites for agencies and businesses, and [Mimam's Var](https://mv.hebronmimam.com), a design system plugin for Bricks.

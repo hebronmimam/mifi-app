@@ -85,6 +85,7 @@ h1,h2,h3{text-wrap:balance}
 .btn.busy{opacity:.6;pointer-events:none}
 .list{border-top:1px solid var(--line)}
 .li{display:flex;align-items:center;gap:var(--s-3);min-height:var(--s-8);border-bottom:1px solid var(--line);padding:var(--s-2) 0;width:100%;text-align:left}
+a.li{color:inherit;text-decoration:none}
 .li .t{flex:1;min-width:0}
 .li .t b{display:block;font-weight:500}
 .li .t span{display:block;font-size:var(--fs-sec);line-height:var(--lh-sec);color:var(--mute)}
