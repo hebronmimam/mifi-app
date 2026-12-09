@@ -32,6 +32,7 @@ class MiFiApp : Application() {
     lateinit var monitor: Monitor; private set
     lateinit var web: WebBundle; private set
     lateinit var updater: Updater; private set
+    lateinit var balance: com.hebronmimam.mifi.balance.Balance; private set
 
     /** Background checks, one at a time. */
     val io: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "mifi-io").apply { isDaemon = true } }
@@ -56,6 +57,7 @@ class MiFiApp : Application() {
         monitor = Monitor(this)
         web = WebBundle(this)
         updater = Updater(this)
+        balance = com.hebronmimam.mifi.balance.Balance(this)
         Notifier.channels(this)
         updater.tidy()
         devices.listen { emit("state", devices.state()) }

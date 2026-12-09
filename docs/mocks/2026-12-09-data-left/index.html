@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data balance: three directions</title>
+<link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+<script>
+  window.MOCK = {
+    frame: 'frame.html',
+    pick: 'a',
+    rows: [
+      { k: 'd', label: 'Direction', def: 'a', opts: [['before', 'Today'], ['a', 'A · Band on Now'], ['b', 'B · Bundles'], ['c', 'C · Daily budget']] },
+      { k: 's', label: 'State', def: 'est', opts: [['fresh', 'Just checked'], ['est', 'Counting down'], ['little', 'Running low'], ['unread', 'Reply not read'], ['router', 'Router']] },
+      { k: 'scr', label: 'Screen', def: 'app', opts: [['app', 'App'], ['shade', 'Notifications']] },
+    ],
+    notes: {
+      before: { name: 'Today', how: 'To see your data you open USSD, tap Check balance, and read the network’s reply. Nothing is kept: the reply is gone when you leave the screen, and nothing warns you before the data runs out.' },
+      a: { name: 'A · Band on Now', how: 'A band under Signal, Delay and Today on the Now screen: “~7.8 GB left, expires 30 Dec”, one bar against the bundle size, and one line on how long it lasts at your pace. The status-bar notification adds “~7.8 GB left”. Tap the band for the network’s reply, what the MiFi counted since, Check now, and Enter it myself.', gives: 'The answer to “how much is left, and will it last?” without opening USSD, on the screen you open most.', costs: 'The Now screen gets one band longer, so the band sits just below the first screen on small phones. The bar compares against the bundle size, which the app learns from the first reply.' },
+      b: { name: 'B · Bundles (Sol’s idea)', how: 'The USSD screen opens with your bundles, the one that ends first on top: “Use night data first: 1.5 GB ends at 5 am.” Main data counts down between checks; night and social change only when the network replies. A notification the evening before a bundle expires.', gives: 'Catches data you’d otherwise lose: night and social bundles that expire unused. The only direction that shows every bundle, not just main data.', costs: 'Reading several bundles depends on each network’s reply wording, so it needs a parser per network (MTN first). Lives on USSD, one tap away from Now.' },
+      c: { name: 'C · Daily budget', how: 'Today on the Now screen becomes “0.8 GB of 1.2 GB”: what’s left divided by the days to expiry, set at the start of each day so it holds steady. A strip shows the last 8 days against the budget, today, and the days still to come. Over budget turns amber, and tomorrow’s budget drops a little to make up for it.', gives: 'A daily number you can act on, instead of a total you have to divide in your head. Shows which days ran over.', costs: 'Only works once the balance and the expiry are known. A budget is for everyone on the Wi-Fi together, not per device, because the box counts them together.' },
+    },
+    same: [
+      '<strong>The engine:</strong> the app sends the balance code (*323*4# on MTN) from the MiFi or router about 4 times a day and reads the GB left and the expiry from the reply. Between replies it subtracts what the box counted, and marks the figure “Estimated, checked at 10:12”.',
+      '<strong>When a reply can’t be read</strong> (a menu, or a network the app doesn’t know yet): the app shows the reply and offers to answer it (“Answer 1, Data balance”), or <em>Enter it myself</em>: data left now and the day it expires, not the plan size, so what was used before counts.',
+      '<strong>The sheet</strong> (tap the figure): network said, used since, expires, your pace, the network’s raw reply, Check now, Enter it myself, and an alert switch.',
+      '<strong>Low data alert</strong> at 1 GB left, as a normal notification with Check now (Screen → Notifications, State → Running low).',
+      'Words follow the networks’ own: “data balance”, “GB left”, “bundle”.',
+      '<strong>Not in this mock, but handled in the build:</strong> no reply (timeout), a counter reset when the box restarts, a SIM swap (the estimate stops until the next reply), and a top-up mid-cycle (the next reply resets it).',
+    ],
+  };
+</script>
+<script src="viewer.js"></script>
+<script src="mock-scroll-lock.js"></script>
+</body>
+</html>

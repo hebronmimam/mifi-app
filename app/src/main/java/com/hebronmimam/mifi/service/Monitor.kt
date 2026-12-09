@@ -28,6 +28,8 @@ class Monitor(private val app: MiFiApp) {
             hot(s)
             if (prefs.smsNotify && s.signedIn) runCatching { messages(id, s) }
             if (prefs.recordUsage) runCatching { app.recorder.record(id, s, app.lan.myIp()) }
+            if (s.signedIn && s.connected != false) runCatching { app.balance.maybeCheck(id) }
+            runCatching { app.balance.alerts(id) }
         }
         showStatus(s)
         if (prefs.autoUpdate) runCatching { app.updater.dailyCheck() }
@@ -49,7 +51,7 @@ class Monitor(private val app: MiFiApp) {
     }
 
     @Volatile private var shown: String? = null
-    private fun key(s: Status?) = s?.let { "${app.devices.id}|${it.battery}|${it.charging}|${it.connected}|${it.network}|${it.clients?.joinToString(",") { c -> c.mac + c.name }}" }
+    private fun key(s: Status?) = s?.let { "${app.devices.id?.let { d -> runCatching { app.balance.short(d) }.getOrNull() }}|${app.devices.id}|${it.battery}|${it.charging}|${it.connected}|${it.network}|${it.clients?.joinToString(",") { c -> c.mac + c.name }}" }
 
     /** Any fresh reading (the app open, a sign-in) also updates the status bar, not only the timed check. */
     fun readingChanged() {
@@ -127,6 +129,7 @@ class Monitor(private val app: MiFiApp) {
             val parts = mutableListOf<String>()
             if (s.connected == false) parts += "No internet" else s.network?.let { parts += it }
             s.provider?.let { parts += it }
+            id?.let { runCatching { app.balance.short(it) }.getOrNull() }?.let { parts += it }
             s.clients?.let { parts += if (it.size == 1) "1 device" else "${it.size} devices" }
             if (!s.signedIn) parts += "Sign in to see more"
             val title = if (s.battery != null) "$name · ${s.battery}%" + (if (s.charging) " · charging" else "") else name

@@ -1,0 +1,79 @@
+/* One-screen mock viewer: the built page fills the screen (or one phone, centred), and a pill at the bottom left
+   switches direction, moment, size and theme. The mock's own chrome, not part of any build. */
+* { box-sizing: border-box; }
+html, body { block-size: 100%; margin: 0; }
+body { overflow: hidden; background: #0b0c0e; color: #1d1d22; font: 400 14px/1.45 system-ui, sans-serif; }
+
+.mv-stage { position: fixed; inset: 0; display: grid; place-items: center; overflow: hidden; }
+.mv-stage iframe { display: block; border: 0; background: #fff; }
+.mv-stage[data-view="desktop"] iframe { inline-size: 100%; block-size: 100%; }
+.mv-stage[data-view="phone"] iframe {
+  inline-size: 390px;
+  block-size: 844px;
+  flex: none;
+  border-radius: 28px;
+  box-shadow: 0 0 0 1px #d4d4db, 0 24px 60px -24px rgb(20 20 30 / .35);
+  transform-origin: 50% 50%;
+}
+
+.mock-pill {
+  position: fixed;
+  z-index: 2;
+  inset-inline-start: 16px;
+  inset-block-end: 16px;
+  display: grid;
+  gap: 8px;
+  max-inline-size: min(720px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fff;
+  color: #1d1d22;
+  box-shadow: 0 0 0 1px #dedde3, 0 8px 28px rgb(0 0 0 / .16);
+  font: 500 13px/1.35 system-ui, sans-serif;
+}
+.mock-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mock-row > b { min-inline-size: 72px; color: #63636e; font-weight: 600; }
+.mock-pill button {
+  min-block-size: 30px;
+  padding: 0 10px;
+  border: 1px solid #dedde3;
+  border-radius: 99px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mock-pill button:hover { border-color: #9a9aa6; }
+.mock-pill button[aria-pressed="true"] { border-color: #1d1d22; background: #1d1d22; color: #fff; }
+.mock-pill button:focus-visible, .mock-sheet button:focus-visible { outline: 2px solid #6424ff; outline-offset: 2px; }
+.mock-pill .mock-quiet { border-color: transparent; color: #4a4a55; text-decoration: underline; text-underline-offset: 3px; }
+.mock-pill[data-folded] { padding: 6px; }
+.mock-pill[data-folded] .mock-row:not(.mock-row--fold) { display: none; }
+.mock-row--fold { justify-content: flex-end; }
+.mock-pill[data-folded] .mock-row--fold { justify-content: flex-start; }
+
+.mock-sheet {
+  position: fixed;
+  z-index: 3;
+  inset-inline-end: 16px;
+  inset-block: 16px;
+  inline-size: min(440px, calc(100vw - 32px));
+  overflow: auto;
+  padding: 20px 22px;
+  border-radius: 14px;
+  background: #fff;
+  color: #1d1d22;
+  box-shadow: 0 0 0 1px #dedde3, 0 8px 28px rgb(0 0 0 / .18);
+  font: 400 14px/1.5 system-ui, sans-serif;
+  overscroll-behavior: contain;
+}
+.mock-sheet[hidden] { display: none; }
+.mock-sheet [data-close] { float: right; min-block-size: 30px; padding: 0 12px; border: 1px solid #dedde3; border-radius: 99px; background: #fff; color: inherit; font: 500 13px/1 system-ui, sans-serif; cursor: pointer; }
+.mock-sheet h2 { margin: 0 0 8px; font: 650 17px/1.3 system-ui, sans-serif; text-wrap: balance; }
+.mock-sheet h3 { margin: 18px 0 6px; font: 650 14px/1.3 system-ui, sans-serif; }
+.mock-sheet p, .mock-sheet li { margin: 0 0 6px; color: #3b3b44; }
+.mock-sheet ul { margin: 0; padding-inline-start: 20px; }
+.mock-sheet strong { color: #1d1d22; }
+
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }

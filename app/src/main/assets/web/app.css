@@ -274,3 +274,24 @@ h3.scr{font:300 var(--fs-title)/var(--lh-title) var(--display);margin:var(--s-2)
 .u-total.temp{margin-top:0}
 
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Data balance: a band under the stats on Now, and its sheet (FIMP pick A, 2026-12-09) */
+.dl-band{display:block;width:100%;text-align:left;padding:var(--s-3) 0;border-bottom:1px solid var(--line)}
+.dl-band[hidden]{display:none}
+.dl-band:active{background:rgba(235,240,250,.04)}
+.dl-h{display:flex;justify-content:space-between;gap:var(--s-2);font-size:var(--fs-cap);line-height:var(--lh-cap);color:var(--mute)}
+.dl-h>span+span{text-align:right}
+.dl-n{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:var(--s-2);margin-top:var(--s-1)}
+.dl-n b{font:300 var(--fs-num)/var(--lh-num) var(--display);white-space:nowrap}
+.dl-n small{font-size:var(--fs-sec);line-height:var(--lh-sec);color:var(--mute)}
+.dl-bar{display:block;height:6px;border-radius:3px;background:var(--track);margin-top:var(--s-2);overflow:hidden}
+.dl-bar>i{display:block;height:100%;border-radius:3px;background:var(--ok);transition:width .4s ease}
+.dl-band.low .dl-bar>i{background:var(--bad)}
+.dl-band.low .dl-n b{color:var(--bad)}
+.dl-f{display:block;font-size:var(--fs-sec);line-height:var(--lh-sec);color:var(--ink-2);margin-top:var(--s-2)}
+.dl-big{margin:var(--s-2) 0 var(--s-3)}
+.dl-big b{display:block;font:300 var(--fs-hero)/1 var(--display);letter-spacing:-.02em}
+.dl-big.low b{color:var(--bad)}
+.dl-big span{display:block;margin-top:var(--s-2);font-size:var(--fs-sec);line-height:var(--lh-sec);color:var(--mute)}
+.dl-err{color:var(--bad);font-size:var(--fs-sec);line-height:var(--lh-sec);margin-top:var(--s-2)}
+@media (prefers-reduced-motion:reduce){.dl-bar>i{transition:none}}

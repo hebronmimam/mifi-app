@@ -261,6 +261,7 @@ function paintNow() {
   p('ping').textContent = S.ping != null && isHere && r.connected !== false ? `${S.ping} ms` : '—';
   p('today').textContent = S.today != null ? fmt(S.today) : '—';
   paintNowState();
+  paintBal();
 }
 
 /** The name steps down the type scale (20, 16, 14) until it fits beside the picture. */
@@ -618,11 +619,141 @@ async function ussdMifi(code) {
 }
 
 async function ussdRouter(code) {
-  // Router USSD (cmd 561): field names follow the router's web app; checked live before relying on them.
-  const r = await N.call('router.call', { body: { cmd: 561, method: 'POST', ussd_cmd: code, ussd: code }, timeout: 17000 });
-  const text = r.ussd_result || r.ussd_data || r.result || r.data;
-  if (!text || text === '0') throw new Error('The router didn’t pass on a reply.');
-  return /^[A-Za-z0-9+/=]+$/.test(text) && text.length % 4 === 0 ? (b64dec(text) || text) : text;
+  // The router's own USSD flow (cmd 561, or cmd 350 sent then read back) lives in Balance.kt.
+  const text = await N.call('ussd', { code });
+  if (!text) throw new Error('The router didn’t pass on a reply.');
+  return text;
+}
+
+// ---------- data balance ----------
+// The app sends the balance code about 4 times a day (Balance.kt) and counts down with the box's own
+// count between replies. Shown as a band under the stats on Now; tap for the details.
+const DAY = 864e5;
+const day0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const dshort = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const tshort = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const daysTo = t => Math.max(0, Math.round((new Date(t).setHours(0, 0, 0, 0) - day0()) / DAY));
+const inDays = n => n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `In ${n} days`;
+const notToday = t => new Date(t).toDateString() !== new Date().toDateString();
+const balKnown = b => b && b.left != null;
+const balEst = b => b.since > 0 || b.manual;
+const balLow = b => balKnown(b) && !b.expired && b.left < 1e9;
+const runOut = b => b.pace ? Date.now() + b.left / b.pace * DAY : null;
+const balLasts = b => { const r = runOut(b); return r == null || !b.ends || r >= b.ends; };
+
+function loadBal() {
+  if (!viewId()) return;
+  N.call('balance', { dev: viewId() }).then(b => { S.bal = b; paintBal(); if (S.balSheet && sheetOpen()) balSheet(); }).catch(() => {});
+}
+
+function balSource(b) {
+  if (!balKnown(b)) return b.none ? `Checked at ${tshort(b.at)}${notToday(b.at) ? ' ' + dshort(b.at) : ''}` : b.tried ? `Tried at ${tshort(b.tried)}` : '';
+  if (b.manual) return `Your figure from ${dshort(b.at)}${b.since > 0 ? ', counted since' : ''}`;
+  return `${balEst(b) ? 'Estimated, checked' : 'Checked'} at ${tshort(b.at)}${notToday(b.at) ? ' ' + dshort(b.at) : ''}`;
+}
+
+function balForecast(b) {
+  if (!b.code && !balKnown(b)) return 'Add your network’s balance code to see the data left here.';
+  if (!balKnown(b)) {
+    if (b.none) return 'The network says this SIM has no active data bundle.';
+    if (b.menu) return 'The network’s reply couldn’t be read. Tap to see it or enter your own figure.';
+    if (b.error) return `Couldn’t check yet: ${b.error}. Tap to try again.`;
+    return `The ${what()} checks soon. Tap to check now.`;
+  }
+  if (b.expired) return `Expired on ${dshort(b.ends)}. Buy data or check again.`;
+  const r = runOut(b);
+  if (r == null) return b.ends ? `Expires ${inDays(daysTo(b.ends)).toLowerCase()}, ${dshort(b.ends)}.` : 'Tap to add the day it expires.';
+  if (balLasts(b)) return b.ends ? `At your pace it lasts until it expires on ${dshort(b.ends)}.` : `At your pace it lasts about ${Math.round(b.left / b.pace)} days.`;
+  const n = daysTo(r);
+  if (n <= 1) return `Could run out ${n === 0 ? 'today' : 'tomorrow'} at your pace.`;
+  return `At your pace it runs out around ${dshort(r)}, ${daysTo(b.ends) - n} days before it expires.`;
+}
+
+function paintBal() {
+  const el = $('[data-bal]'); if (!el) return;
+  const b = S.bal;
+  const show = b && !b.off && !app.classList.contains('out') && (b.code || balKnown(b) || viewIsHere());
+  el.hidden = !show; if (!show) return;
+  const known = balKnown(b), low = balLow(b) || b.expired;
+  // The bar measures what's left against the biggest balance seen since the last top-up.
+  const top = Math.max(b.said || 0, S.ui['balTop:' + viewId()] || 0);
+  if (known && b.said && (!S.ui['balTop:' + viewId()] || b.said > S.ui['balTop:' + viewId()])) { S.ui['balTop:' + viewId()] = b.said; saveUi(); }
+  const pct = known && top ? Math.min(100, b.left / top * 100) : 0;
+  el.classList.toggle('low', !!low);
+  el.innerHTML = `<span class="dl-h"><span>Data balance</span><span>${balSource(b)}</span></span>
+    ${known ? `<span class="dl-n"><b class="num">${b.expired ? '0 GB' : (balEst(b) ? '~' : '') + fmt(b.left)}</b><small>left${b.ends && !b.expired ? `, expires ${dshort(b.ends)}` : ''}</small></span>
+    <i class="dl-bar" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></i>` : ''}
+    <span class="dl-f">${balForecast(b)}</span>`;
+  el.setAttribute('aria-label', `Data balance: ${known ? fmt(b.left) + ' left' : 'not read yet'}. ${balForecast(b)}`);
+}
+
+function balSheet() {
+  const b = S.bal || {}, w = what(), here = viewIsHere();
+  S.balSheet = true;
+  if (!b.code && !balKnown(b)) return act('balcode');
+  const actions = `<div class="sheet-actions"><button class="btn" data-act="balcheck"${here && b.code ? '' : ' disabled'}>Check now</button><button class="btn ghost" data-act="balown">Enter it myself</button></div>
+    ${here ? '' : `<p class="mp-note">Join the ${w}’s Wi-Fi to check.</p>`}`;
+  const foot = `<div class="list">${tog('Alert when it’s low', 'At 1 GB left, and the day before it expires', b.alert, 'bal', 'balsw')}</div>
+    ${actions}
+    <p class="mp-note">The app sends ${esc(b.code || 'the balance code')} from the ${w} about 4 times a day. ${b.counting ? `Between replies it counts what the ${w} uses, so the figure is an estimate until the next reply.` : 'Usage recording is off, so the figure isn’t counted down between replies.'}</p>
+    <button class="raw" data-act="balcode">Change the balance code</button>`;
+  if (!balKnown(b)) {
+    return openSheet(`<h3 class="scr">Data balance</h3>
+      ${b.none ? `<p class="mute">The network says this SIM has no active data bundle. On an unlimited or router plan, the network may not report data left at all.</p><div class="ussd-out">${esc(b.reply || '')}</div>
+        <button class="btn ghost wide" data-act="baloff">It’s an unlimited plan: hide this</button>`
+        : b.menu ? `<p class="mute">The network answered ${esc(b.code)} with this, and the app couldn’t find a figure in it.</p><div class="ussd-out">${esc(b.menu)}</div>`
+        : b.error ? `<p class="mute">The last check didn’t work: ${esc(b.error)}.</p>` : `<p class="mute">No reply read yet.</p>`}
+      ${foot}`);
+  }
+  const r = runOut(b);
+  openSheet(`<h3 class="scr">Data balance</h3>
+    <div class="dl-big${balLow(b) || b.expired ? ' low' : ''}"><b class="num">${b.expired ? '0 GB' : (balEst(b) ? '~' : '') + fmt(b.left)}</b><span>${b.expired ? `expired on ${dshort(b.ends)}` : `left${balEst(b) ? ', estimated' : ''}`}</span></div>
+    <div class="list">
+      ${b.manual ? val('You entered', fmt(b.said), `On ${dshort(b.at)}`) : val('Network said', fmt(b.said), `At ${tshort(b.at)}${notToday(b.at) ? ' ' + dshort(b.at) : ''}, from ${esc(b.code || '')}`)}
+      ${b.counting ? val('Used since', fmt(b.since), `Counted by the ${w}`) : ''}
+      ${b.ends ? val('Expires', dshort(b.ends), inDays(daysTo(b.ends))) : ''}
+      ${b.pace ? val('At your pace', `${fmt(b.pace)} a day`, balLasts(b) ? 'Lasts until it expires' : `Runs out around ${dshort(r)}`) : ''}
+    </div>
+    ${b.reply && !b.manual ? `<div class="sec">The network’s last reply</div><div class="ussd-out">${esc(b.reply)}</div>` : ''}
+    ${foot}`);
+}
+
+async function balCheck(btn) {
+  btn.classList.add('busy'); btn.textContent = 'Checking…';
+  try {
+    S.bal = await N.call('balance.check', { dev: viewId() });
+    paintBal(); haptic('confirm');
+    if (S.bal.none) balSheet();
+    else if (balKnown(S.bal) && !S.bal.menu) { closeSheet(); toast(`Data balance: ${fmt(S.bal.left)} left`, 'confirm'); }
+    else balSheet();
+  } catch (e) {
+    loadBal(); haptic('reject');
+    toast(e.code === 'signin' ? `Sign in to the ${what()} first.` : e.message, 'reject');
+    btn.classList.remove('busy'); btn.textContent = 'Check now';
+  }
+}
+
+function balOwn() {
+  const b = S.bal || {};
+  const e = new Date(b.ends || Date.now() + 30 * DAY), two2 = n => String(n).padStart(2, '0');
+  const d = `${e.getFullYear()}-${two2(e.getMonth() + 1)}-${two2(e.getDate())}`;
+  S.balSheet = false;
+  openSheet(`<h3 class="scr">Enter it yourself</h3>
+    <p class="mute">Use what your network last told you. The app counts down from here, and uses the network’s reply again when it can read one.</p>
+    <div class="field"><label for="bl-left">Data left now, in GB</label><input id="bl-left" name="blleft" inputmode="decimal" autocomplete="off" placeholder="8.4" value="${balKnown(b) ? (b.left / 1e9).toFixed(1) : ''}"></div>
+    <div class="field"><label for="bl-ends">It expires on</label><input id="bl-ends" name="blends" type="date" value="${d}"></div>
+    <p class="dl-err" data-blerr role="alert" hidden></p>
+    <div class="sheet-actions"><button class="btn ghost" data-act="no">Cancel</button><button class="btn" data-act="balsave">Save</button></div>`);
+}
+
+function balSave() {
+  const v = parseFloat(($('#bl-left').value || '').replace(',', '.')), d = $('#bl-ends').value, err = $('[data-blerr]');
+  const ends = d ? new Date(d + 'T23:59:59').getTime() : null;
+  const bad = !(v >= 0 && v < 2000) ? 'Enter the data left as a number of GB, like 8.4.' : ends && ends < day0() ? 'That day has passed. Pick the day it expires.' : '';
+  if (bad) { err.textContent = bad; err.hidden = false; return; }
+  N.call('balance.set', { dev: viewId(), left: Math.round(v * 1e9), ends }).then(b => {
+    S.bal = b; S.ui['balTop:' + viewId()] = b.said; saveUi(); paintBal(); closeSheet(); toast('Saved. The app counts down from here.', 'confirm');
+  }).catch(fail);
 }
 
 // ---------- usage ----------
@@ -1200,6 +1331,7 @@ document.addEventListener('click', e => {
     const v = sw.getAttribute('aria-checked') !== 'true';
     sw.setAttribute('aria-checked', v);
     if (sw.dataset.pref) return setPref(sw.dataset.pref, v, sw);
+    if (sw.dataset.balsw) return N.call('balance.alert', { dev: viewId(), on: v }).then(b => { S.bal = b; haptic('tick'); toast(v ? 'Low data alerts on' : 'Low data alerts off'); }).catch(e => { sw.setAttribute('aria-checked', !v); fail(e); });
     if (sw.dataset.dev) return mifiWrite(sw.dataset.dev, v, `${sw.getAttribute('aria-label')} ${v ? 'on' : 'off'}`);
     if (sw.dataset.rec) {
       return N.call('usage.setMine', { dev: viewId(), mac: S.rec, mine: v })
@@ -1245,6 +1377,13 @@ function act(k, el) {
   const w = what();
   switch (k) {
     case 'devices': return deviceSheet();
+    case 'bal': return balSheet();
+    case 'balcheck': return balCheck(el);
+    case 'balown': return balOwn();
+    case 'balsave': return balSave();
+    case 'baloff': return N.call('balance.off', { dev: viewId(), off: true }).then(b => {
+      S.bal = b; paintBal(); closeSheet(); toast(`Hidden for ${devName()}. Saving a balance code on USSD shows it again.`, 'confirm');
+    }).catch(fail);
     case 'wifi': return N.call('wifi.settings');
     case 'find': S.nowKey = ''; return N.call('find').then(onState).catch(fail);
     case 'peek': { const i = $('#si-pw'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.textContent = show ? 'Hide' : 'Show'; el.setAttribute('aria-label', show ? 'Hide the password' : 'Show the password'); return; }
@@ -1276,7 +1415,9 @@ function act(k, el) {
     case 'savebal': {
       const v = $('#bc').value.trim();
       if (!/^[*#0-9]+$/.test(v)) return toast('A code is made of digits, * and #.');
-      S.ui.ussd = v; saveUi(); closeSheet(); renderUssd(); return toast('Saved', 'confirm');
+      S.ui.ussd = v; saveUi(); closeSheet(); renderUssd();
+      N.call('balance.off', { dev: viewId(), off: false }).then(b => { S.bal = b; paintBal(); }).catch(() => {});
+      return toast('Saved', 'confirm');
     }
     case 'newsms': return composeSheet('');
     case 'reply': { const m = S.msgs?.find(x => x.id === S.msg); return composeSheet(m?.number || ''); }
@@ -1413,7 +1554,7 @@ function onState(s) {
   if (!out && S.pendingRoute) { const r = S.pendingRoute; S.pendingRoute = null; route(r); }
   // The status-bar reading and text alerts need Android's notification permission: ask once, after the first sign-in.
   if (!out && S.prefs && !S.prefs.notifications && !S.ui.askedNotif) { S.ui.askedNotif = 1; saveUi(); N.call('notif.request').catch(() => {}); }
-  paintNow(); badge(); wantLive(); loadToday();
+  paintNow(); badge(); wantLive(); loadToday(); loadBal();
   if (S.tab === 'settings' && S.page === 'index') setPage('index', true);
   if (S.tab === 'ussd' && S.ussdHere !== viewIsHere()) { S.ussdHere = viewIsHere(); renderUssd(); }
   if (!prevNeeds && s.needsSignIn && S.tab === 'settings') setPage('index', true);
@@ -1426,6 +1567,7 @@ N.on('live', d => {
   drawTrace(); paintNow();
 });
 N.on('sms', () => { loadMsgs(); });
+N.on('balance', d => { S.bal = d; paintBal(); });
 // A new reading went into the record: today's figure and the open Usage tab follow it.
 N.on('usage', d => {
   if (d.dev !== viewId()) return;
@@ -1471,6 +1613,7 @@ function route(r) {
   if (app.classList.contains('out') || !S.st) { S.pendingRoute = r; return; }
   if (r.startsWith('msg:')) { nav('msgs'); openMsg(r.slice(4)); }
   else if (r.startsWith('settings:')) { nav('settings'); setPage(r.slice(9)); }
+  else if (r === 'balance') { nav('now'); loadBal(); balSheet(); }
 }
 
 function saveUi() { N.call('ui.set', S.ui).catch(() => {}); }

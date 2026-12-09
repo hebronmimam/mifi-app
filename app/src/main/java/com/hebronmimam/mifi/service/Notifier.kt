@@ -27,6 +27,7 @@ object Notifier {
     const val ID_LOW = 2
     const val ID_UPDATE = 3
     const val ID_HOT = 4
+    const val ID_DATA = 7
     private const val ID_SMS_SUMMARY = 5
     private const val ID_UPDATE_SUMMARY = 6
     private const val GROUP_UPDATE = "update"
@@ -119,6 +120,21 @@ object Notifier {
     }
 
     fun cancelLow(ctx: Context) = nm(ctx).cancel(ID_LOW)
+
+    /** Data balance: low, or a bundle about to expire. Opens on Now, where the balance is. */
+    fun data(ctx: Context, title: String, text: String) {
+        val n = builder(ctx, CH_ALERT)
+            .setSmallIcon(R.drawable.ic_stat_mifi)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(open(ctx, "balance", ID_DATA))
+            .build()
+        nm(ctx).notify(ID_DATA, n)
+    }
+
+    fun cancelData(ctx: Context) = nm(ctx).cancel(ID_DATA)
 
     fun hot(ctx: Context, celsius: Int) {
         val n = builder(ctx, CH_ALERT)

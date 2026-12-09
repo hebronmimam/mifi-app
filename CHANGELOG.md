@@ -2,6 +2,15 @@
 
 All notable changes to this app. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-09
+
+- Data balance: a band on Now shows how much data is left on the box's SIM and how long it should last. About 4 times a day the app sends your network's balance code from the box, and between replies it counts down by what the box uses, so the figure is marked as an estimate until the next reply.
+- The balance shows in the status notification too ("~7.8 GB left"). You get a notice at 1 GB left and the day before the data expires. Both can be turned off in the band's sheet.
+- Tap the band for Check now, Enter it myself (data left and expiry date, for networks with no code), and the network's own reply when the app can't find a figure in it.
+- MTN boxes use *323*4# unless you've saved your own balance code on USSD.
+- Unlimited plans: when the network says the SIM has no data bundle, the sheet offers "It's an unlimited plan: hide this", which hides the band and stops the checks for that box. Saving a balance code brings it back.
+- USSD on routers: codes now go through the router's own USSD route, so replies come back in plain text.
+
 ## [1.1.4] - 2026-11-18
 
 - Usage: the app now keeps the box's own count for every month, not just the month in progress. The box forgets a month when the next one starts, so before this, a month's total in Year and All would drop back to what the app recorded once that month ended.

@@ -71,6 +71,13 @@ const mifiFields = {
   realtime_time: String(status.sessionSec), realtime_rx_bytes: '842000000', realtime_tx_bytes: '96000000', ussd_write_flag: '16',
   ussd_data_info: { ussd_data: [...'Balance: 4.2 GB, valid to 30 Nov.'].map(c => c.charCodeAt(0).toString(16).padStart(4, '0')).join(''), ussd_action: '0' },
 };
+const bq = new URLSearchParams(location.search).get('bal');
+const bal = bq === 'none' ? { code: null, alert: true, counting: true }
+  : bq === 'menu' ? { code: '*323*4#', alert: true, counting: true, tried: now - 40 * 6e4, menu: 'Data services\n1. Buy data\n2. Gift data\n3. Borrow data\n0. Exit' }
+  : { code: '*323*4#', alert: true, counting: true, manual: false, at: now - (bq === 'fresh' ? 2 : 378) * 6e4, tried: now - 378 * 6e4,
+      said: bq === 'low' ? 1.2e9 : 8.4e9, since: bq === 'fresh' ? 0 : bq === 'low' ? 0.3e9 : 0.6e9, ends: new Date(new Date().setHours(23, 59, 59, 0) + 12 * 864e5).getTime(), pace: 0.9e9,
+      reply: 'Data balance: 8.40GB valid till 21/12/2026 23:59. Night 1.50GB (12am-5am).' };
+if (bal.said != null) bal.left = bal.said - bal.since;
 const sum = (from, to, k) => rows.filter(r => r[0] >= from && r[0] < to).reduce((a, r) => a + r[k], 0);
 const api = {
   hello: () => ({ app: '1.0.0-dev', web: 1, native: 1, prefs, ui, insets: { bottom: 0, ime: 0 }, route: null, state: state() }),
@@ -108,6 +115,13 @@ const api = {
   'update.check': () => upd, 'update.canInstall': () => false,
   'update.web': () => false, 'update.install': () => ({ needsPermission: true }),
   'battery.isExempt': () => false,
+  // Data balance, made up: 8.4 GB said this morning, 600 MB counted since. ?bal=none|menu|low|fresh
+  ussd: () => 'Balance: 12.0 GB.',
+  balance: () => bal,
+  'balance.check': () => { Object.assign(bal, { said: 7.7e9, since: 0, left: 7.7e9, at: Date.now(), tried: Date.now(), manual: false, reply: 'Data balance: 7.70GB valid till 21/12/2026 23:59.' }); delete bal.menu; delete bal.error; return bal; },
+  'balance.set': a => Object.assign(bal, { said: a.left, since: 0, left: a.left, ends: a.ends, at: Date.now(), manual: true }),
+  'balance.off': a => Object.assign(bal, { off: a.off }),
+  'balance.alert': a => Object.assign(bal, { alert: a.on }),
 };
 ['openOriginal', 'share', 'haptic', 'notif.request', 'battery.exempt', 'usage.export', 'update.allow', 'wifi.settings', 'openUrl', 'exit']
   .forEach(k => api[k] = a => { console.log('[native]', k, a); return true; });
